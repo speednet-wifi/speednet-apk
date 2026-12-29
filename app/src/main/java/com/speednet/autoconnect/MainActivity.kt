@@ -64,6 +64,12 @@ class MainActivity : AppCompatActivity() {
     inner class WifiBridge(private val context: Context) {
         @JavascriptInterface
         fun syncWifiList(jsonModems: String) {
+            val prefs = context.getSharedPreferences("SpeedNetPrefs", Context.MODE_PRIVATE)
+            val lastSyncedJson = prefs.getString("last_wifi_json", "")
+            if (jsonModems == lastSyncedJson) {
+                return
+            }
+
             val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             try {
                 val arr = JSONArray(jsonModems)
@@ -84,8 +90,9 @@ class MainActivity : AppCompatActivity() {
                     }
                     wifiManager.removeNetworkSuggestions(emptyList())
                     val status = wifiManager.addNetworkSuggestions(suggestions)
-                    runOnUiThread {
-                        if (status == WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS) {
+                    if (status == WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS) {
+                        prefs.edit().putString("last_wifi_json", jsonModems).apply()
+                        runOnUiThread {
                             Toast.makeText(context, "✓ ${suggestions.size} Titik WiFi Speed Net Tersinkron!", Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -104,6 +111,7 @@ class MainActivity : AppCompatActivity() {
                             wifiManager.enableNetwork(netId, false)
                         }
                     }
+                    prefs.edit().putString("last_wifi_json", jsonModems).apply()
                     runOnUiThread {
                         Toast.makeText(context, "✓ Jaringan WiFi Speed Net Ditambahkan!", Toast.LENGTH_SHORT).show()
                     }
@@ -117,6 +125,9 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun clearWifiList() {
+            val prefs = context.getSharedPreferences("SpeedNetPrefs", Context.MODE_PRIVATE)
+            prefs.edit().remove("last_wifi_json").apply()
+
             val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 wifiManager.removeNetworkSuggestions(emptyList())
